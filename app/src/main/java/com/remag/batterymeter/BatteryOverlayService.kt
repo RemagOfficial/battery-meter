@@ -917,10 +917,33 @@ fun BatteryMeter(
             -90f
         }
 
+        // Compensate for Round Cap "overhang"
+        // StrokeCap.Round adds half the stroke width to each end of the arc.
+        // We calculate the angular equivalent of this distance to shorten the arc.
+        var finalStartAngle = baseAngle
+        var finalSweepAngle = if (depleteFromRight) -360f * level else 360f * level
+
+        if (cap == StrokeCap.Round && level > 0f && level < 1f) {
+            val radius = drawSize / 2f
+            if (radius > 0) {
+                // Angle in degrees = (length / circumference) * 360
+                // Length of overhang = strokeWidthPx / 2
+                val capDegrees = (strokeWidthPx / 2f) / (2f * 3.1415927f * radius) * 360f
+                
+                if (depleteFromRight) {
+                    finalStartAngle -= capDegrees
+                    finalSweepAngle = (finalSweepAngle + 2 * capDegrees).coerceAtMost(-0.1f)
+                } else {
+                    finalStartAngle += capDegrees
+                    finalSweepAngle = (finalSweepAngle - 2 * capDegrees).coerceAtLeast(0.1f)
+                }
+            }
+        }
+
         drawArc(
             color = meterColor.copy(alpha = alpha),
-            startAngle = baseAngle,
-            sweepAngle = if (depleteFromRight) -360f * level else 360f * level,
+            startAngle = finalStartAngle,
+            sweepAngle = finalSweepAngle,
             useCenter = false,
             topLeft = arcTopLeft,
             size = arcSize,
